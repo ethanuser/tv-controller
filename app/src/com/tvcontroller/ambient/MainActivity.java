@@ -20,6 +20,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.Calendar;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -36,8 +37,11 @@ public class MainActivity extends Activity {
     private AudioDeck sound;
     private TextView hud;
     private LinearLayout panel;
-    private Row[] rows;
-    private int sel;
+    private Row[][] cols;          // the settings grid: day, night, general
+    private Row[] rows;            // every row, for redrawing
+    private int sc, sr;            // selected column and row
+    private boolean editing;       // left and right change the selected value
+    private TextView hint;
 
     private String mode;
     private float fade, fadeTarget = 1;   // master sound fade 0..1
@@ -45,30 +49,24 @@ public class MainActivity extends Activity {
     private long sleepAt;
     private boolean quiet;   // paused, or the sleep timer has fired
 
-    /** One settings line: an icon, a label and a value changed with left and right. */
+    /** One setting in the grid: a small label above its value. */
     private final class Row {
         final String key, mode, kind;   // mode and kind are set for video/sound choice rows
         final View view;
         final TextView value;
 
-        Row(String icon, String label, String key, String mode, String kind) {
+        Row(String label, String key, String mode, String kind) {
             this.key = key;
             this.mode = mode;
             this.kind = kind;
             LinearLayout v = new LinearLayout(MainActivity.this);
-            v.setGravity(Gravity.CENTER_VERTICAL);
-            v.setPadding(dp(14), dp(6), dp(14), dp(6));
-            TextView ic = text(icon + "︎", 18, 0xFFB8BEC6);
-            ic.setGravity(Gravity.CENTER);
-            v.addView(ic, new LinearLayout.LayoutParams(dp(26), -2));
-            TextView l = text(label, 18, 0xFFE6E8EB);
-            l.setPadding(dp(12), 0, 0, 0);
-            v.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
-            value = text("", 18, 0xFFFFFFFF);
-            value.setGravity(Gravity.END);
+            v.setOrientation(LinearLayout.VERTICAL);
+            v.setPadding(dp(14), dp(7), dp(14), dp(7));
+            v.addView(text(label, 13, 0xFF9AA0A8));
+            value = text("", 19, 0xFFFFFFFF);
             value.setSingleLine(true);
             value.setEllipsize(TextUtils.TruncateAt.END);
-            v.addView(value, new LinearLayout.LayoutParams(dp(250), -2));
+            v.addView(value);
             view = v;
         }
     }
@@ -106,27 +104,42 @@ public class MainActivity extends Activity {
         panel.setPadding(dp(10), dp(10), dp(10), dp(10));
         panel.setBackground(round(0xEE16181C, 16));
         String D = Prefs.DAY, N = Prefs.NIGHT, V = Library.VIDEO, S = Library.SOUND;
-        rows = new Row[]{
-                new Row("☀", "Day starts", Prefs.DAY_FROM, null, null),
-                new Row("☀", "Day video", null, D, V),
-                new Row("☀", "Day sound", null, D, S),
-                new Row("☀", "Day brightness", Prefs.DAY_BRIGHT, null, null),
-                new Row("☾", "Night starts", Prefs.NIGHT_FROM, null, null),
-                new Row("☾", "Night video", null, N, V),
-                new Row("☾", "Night sound", null, N, S),
-                new Row("☾", "Night brightness", Prefs.NIGHT_BRIGHT, null, null),
-                new Row("◐", "Mode", Prefs.FORCE, null, null),
-                new Row("♪", "Volume", Prefs.VOLUME, null, null),
-                new Row("◷", "Sleep timer at night", Prefs.SLEEP, null, null),
-                new Row("↻", "Open when TV turns on", Prefs.AUTOSTART, null, null),
+        String[] heads = {"☀︎   Day", "☾︎   Night", "◐︎   General"};
+        cols = new Row[][]{
+                {new Row("Starts", Prefs.DAY_FROM, null, null),
+                 new Row("Video", null, D, V),
+                 new Row("Sound", null, D, S),
+                 new Row("Brightness", Prefs.DAY_BRIGHT, null, null)},
+                {new Row("Starts", Prefs.NIGHT_FROM, null, null),
+                 new Row("Video", null, N, V),
+                 new Row("Sound", null, N, S),
+                 new Row("Brightness", Prefs.NIGHT_BRIGHT, null, null),
+                 new Row("Sleep timer", Prefs.SLEEP, null, null)},
+                {new Row("Mode", Prefs.FORCE, null, null),
+                 new Row("Volume", Prefs.VOLUME, null, null),
+                 new Row("Open when TV turns on", Prefs.AUTOSTART, null, null)},
         };
-        for (Row r : rows) panel.addView(r.view);
-        TextView hint = text("◀ ▶  change          ↩  close", 14, 0xFF7C828A);
+        List<Row> all = new ArrayList<>();
+        LinearLayout grid = new LinearLayout(this);
+        for (int c = 0; c < cols.length; c++) {
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            TextView head = text(heads[c], 16, 0xFFB8BEC6);
+            head.setPadding(dp(14), dp(4), 0, dp(6));
+            col.addView(head);
+            for (Row r : cols[c]) { col.addView(r.view); all.add(r); }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            lp.setMargins(dp(4), 0, dp(4), 0);
+            grid.addView(col, lp);
+        }
+        rows = all.toArray(new Row[0]);
+        panel.addView(grid);
+        hint = text("", 14, 0xFF7C828A);
         hint.setGravity(Gravity.CENTER);
-        hint.setPadding(0, dp(8), 0, dp(2));
+        hint.setPadding(0, dp(10), 0, dp(2));
         panel.addView(hint);
         panel.setVisibility(View.GONE);
-        root.addView(panel, new FrameLayout.LayoutParams(dp(600), -2, Gravity.CENTER));
+        root.addView(panel, new FrameLayout.LayoutParams(dp(820), -2, Gravity.CENTER));
 
         setContentView(root);
         WatchService.start(this, false);
@@ -242,7 +255,7 @@ public class MainActivity extends Activity {
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
-                if (open) change(1); else showPanel(true);
+                if (open) { editing = !editing; renderRows(); } else showPanel(true);
                 return true;
             case KeyEvent.KEYCODE_MENU:
                 showPanel(!open);
@@ -250,13 +263,21 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_DPAD_UP:
             case KeyEvent.KEYCODE_DPAD_DOWN:
                 if (open) {
-                    sel = (sel + (code == KeyEvent.KEYCODE_DPAD_UP ? rows.length - 1 : 1)) % rows.length;
+                    int n = cols[sc].length;
+                    sr = (sr + (code == KeyEvent.KEYCODE_DPAD_UP ? n - 1 : 1)) % n;
+                    editing = false;
                     renderRows();
                 } else showHud(true);
                 return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                if (open) change(code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1); else showHud(true);
+                if (!open) showHud(true);
+                else if (editing) change(code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+                else {
+                    sc = (sc + (code == KeyEvent.KEYCODE_DPAD_LEFT ? cols.length - 1 : 1)) % cols.length;
+                    sr = Math.min(sr, cols[sc].length - 1);
+                    renderRows();
+                }
                 return true;
             case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
             case KeyEvent.KEYCODE_MEDIA_NEXT:
@@ -282,12 +303,14 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (panel.getVisibility() == View.VISIBLE) showPanel(false);
+        if (editing) { editing = false; renderRows(); }
+        else if (panel.getVisibility() == View.VISIBLE) showPanel(false);
         else super.onBackPressed();
     }
 
     private void showPanel(boolean show) {
         panel.setVisibility(show ? View.VISIBLE : View.GONE);
+        editing = false;
         if (show) {
             hud.animate().cancel();
             hud.setAlpha(0);
@@ -296,7 +319,7 @@ public class MainActivity extends Activity {
     }
 
     private void change(int dir) {
-        Row r = rows[sel];
+        Row r = cols[sc][sr];
         if (r.kind != null) {
             List<String> opts = Library.choices(this, r.mode, r.kind);
             int i = opts.indexOf(Prefs.choice(this, r.mode, r.kind));
@@ -324,12 +347,14 @@ public class MainActivity extends Activity {
     }
 
     private void renderRows() {
-        for (int i = 0; i < rows.length; i++) {
-            Row r = rows[i];
+        Row cur = cols[sc][sr];
+        for (Row r : rows) {
             String v = r.kind != null ? choiceLabel(r) : format(r.key, Prefs.get(this, r.key));
-            r.value.setText(i == sel ? "‹  " + v + "  ›" : v);
-            r.view.setBackground(i == sel ? round(0x33FFFFFF, 10) : null);
+            boolean on = r == cur;
+            r.value.setText(on && editing ? "‹  " + v + "  ›" : v);
+            r.view.setBackground(on ? round(editing ? 0x55FFFFFF : 0x2EFFFFFF, 10) : null);
         }
+        hint.setText(editing ? "◀ ▶  change          OK  done" : "OK  edit          ↩  close");
     }
 
     private String choiceLabel(Row r) {

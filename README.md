@@ -20,13 +20,14 @@ The project has three parts:
 - **Night**: moonlit beach videos filmed after dark (or a black screen) with real shoreline recordings.
 - Opens by itself when the TV wakes from standby (about 2.5 s) or after a full power-up (about 1 to 2 min).
 - Switches between day and night on schedule, with fades.
-- Separate brightness for day and night (night defaults to 40%).
+- Separate brightness for day and night (night defaults to 40%). This darkens the picture; the TV's
+  backlight itself is only reachable from its own Picture settings, not from apps.
 - A sleep timer for the night that fades everything out.
 
 Videos and recordings are not in this repo. `media/sources.tsv` lists where each one comes from
 and its license, and `media/prepare.sh` downloads, converts and loads them onto the TV.
 
-![Settings panel on the TV with rows for day and night start times, video, sound and brightness, mode, volume, sleep timer and opening when the TV turns on](docs/images/settings.jpg)
+![Settings panel on the TV in three columns: Day (start time, video, sound, brightness), Night (the same plus a sleep timer) and General (mode, volume, opening when the TV turns on)](docs/images/settings.jpg)
 
 ### Playback
 
@@ -48,6 +49,9 @@ Each of Day video, Day sound, Night video and Night sound can be set to:
 | ◀◀ ▶▶ | Previous or next video and sound |
 | ▶❚❚ | Fade out and pause, or resume |
 | ↩ or ⌂ | Leave to the home screen |
+
+In settings, the arrows move around the three columns. OK edits the selected setting, ◀ ▶ change it, and
+OK or ↩ finishes.
 
 Skipping shows what is playing for a few seconds:
 
