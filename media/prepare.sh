@@ -27,13 +27,18 @@ print(f\"loudnorm=I=$2:TP=-3:LRA=15:measured_I={m['input_i']}:measured_TP={m['in
 }
 
 mkdir -p "$CACHE" "$OUT"
-rm -rf "${OUT:?}"/*
+# Only items that are new are converted; FORCE=1 converts everything again.
+[ "${FORCE:-0}" = 1 ] && rm -rf "${OUT:?}"/*
+want=$(mktemp)
 
 tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license credit; do
     [ -z "$mode" ] && continue
     ext="${url##*.}"; ext="${ext%%\?*}"
     src="$CACHE/$(printf '%s' "$url" | shasum | cut -c1-12).$ext"
-    [ -s "$src" ] || { echo "Downloading $name"; curl -fsSL -A "Mozilla/5.0" -o "$src" "$url"; }
+    if [ "$kind" = sound ]; then dst="$OUT/$mode/sound/$name.m4a"; else dst="$OUT/$mode/video/$name.mp4"; fi
+    echo "$dst" >> "$want"
+    [ -s "$dst" ] && continue
+    [ -s "$src" ] || { echo "Downloading $name"; curl -fsSL -A "Mozilla/5.0" -o "$src.part" "$url" && mv "$src.part" "$src"; }
     [ "$kind" = sound ] && mkdir -p "$OUT/$mode/sound"
     target=$DAY_LUFS; [ "$mode" = night ] && target=$NIGHT_LUFS
     if [ "$kind" = video ] || [ "$kind" = scene ]; then
@@ -44,7 +49,7 @@ tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license cred
         ffmpeg -nostdin -v error -y -i "$src" "${audio[@]}" \
             -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30" \
             -c:v libx264 -preset slow -crf 21 -profile:v high -pix_fmt yuv420p -movflags +faststart \
-            "$OUT/$mode/video/$name.mp4"
+            "$dst.part.mp4" && mv "$dst.part.mp4" "$dst"
     else
         echo "Leveling sound: $name ($target LUFS)"
         # A gentle compressor 6 dB above the target keeps a close bird call or a big wave from jumping out.
@@ -53,16 +58,31 @@ tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license cred
         # The compressor takes off a little loudness, so measure again and make up the difference.
         got=$(ffmpeg -nostdin -hide_banner -i "$src" -vn -af "$chain,ebur128" -f null - 2>&1 | awk '/^ +I:/{v=$2} END{print v}')
         ffmpeg -nostdin -v error -y -i "$src" -vn -af "$chain,volume=$(python3 -I -c "print(round($target - ($got), 2))")dB" \
-            -ar 48000 -c:a aac -b:a 192k "$OUT/$mode/$kind/$name.m4a"
+            -ar 48000 -c:a aac -b:a 192k "$dst.part.m4a" && mv "$dst.part.m4a" "$dst"
     fi
 done
+
+# Drop converted files that are no longer listed.
+find "$OUT" -type f | while read -r f; do grep -qxF "$f" "$want" || { echo "Removing $f"; rm -f "$f"; }; done
+rm -f "$want"
 
 if [ "$TV" = none ]; then echo "Prepared in media/$OUT (not copied)"; exit 0; fi
 
 echo "Copying to the TV"
 adb connect "$TV:5555" >/dev/null
+# Sync: copy files that are missing or a different size, delete the ones no longer listed.
 for d in day/video day/sound night/video night/sound; do
-    adb shell "mkdir -p '$DEST/$d' && rm -f '$DEST/$d'/*"
-    if [ -d "$OUT/$d" ] && [ -n "$(ls -A "$OUT/$d")" ]; then adb push "$OUT/$d/." "$DEST/$d/" >/dev/null; fi
+    mkdir -p "$OUT/$d"
+    adb shell "mkdir -p '$DEST/$d'"
+    adb shell "cd '$DEST/$d' && for f in *; do [ -f \"\$f\" ] && echo \"\$(stat -c %s \"\$f\")/\$f\"; done" | tr -d '\r' > "$OUT/.tv" || true
+    while IFS=/ read -r size f; do
+        [ -f "$OUT/$d/$f" ] || { echo "Deleting from TV: $d/$f"; adb shell "rm -f '$DEST/$d/$f'" < /dev/null; }
+    done < "$OUT/.tv"
+    for f in "$OUT/$d"/*; do
+        [ -f "$f" ] || continue
+        b=$(basename "$f")
+        grep -qxF "$(stat -f %z "$f")/$b" "$OUT/.tv" || { echo "Copying $d/$b"; adb push "$f" "$DEST/$d/$b" < /dev/null >/dev/null; }
+    done
+    rm -f "$OUT/.tv"
 done
 adb shell ls -R "$DEST"
