@@ -4,7 +4,8 @@
 #
 #   media/prepare.sh <tv-ip-address>
 #
-# Videos: scaled to 1080p H.264 without sound (the app plays sound separately).
+# Videos: scaled to 1080p H.264. Kind "video" drops the clip's sound, kind "scene" keeps it,
+#         leveled, so "Match video" in the app can play it.
 # Sounds: leveled to the same loudness so nothing jumps out. Night is 3 dB quieter than day.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -16,6 +17,15 @@ CACHE=cache
 OUT=out
 DEST=/sdcard/Android/data/com.tvcontroller.ambient/files
 
+# Two-pass loudness normalization: measure the file, then return a filter that levels it exactly.
+level() {
+    local stats
+    stats=$(ffmpeg -nostdin -hide_banner -i "$1" -vn -af "loudnorm=I=$2:TP=-3:LRA=15:print_format=json" -f null - 2>&1 | sed -n '/^{/,/^}/p')
+    printf '%s' "$stats" | python3 -I -c "
+import json,sys; m=json.load(sys.stdin)
+print(f\"loudnorm=I=$2:TP=-3:LRA=15:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true\")"
+}
+
 mkdir -p "$CACHE" "$OUT"
 rm -rf "${OUT:?}"/*
 
@@ -25,19 +35,19 @@ tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license cred
     src="$CACHE/$(printf '%s' "$url" | shasum | cut -c1-12).$ext"
     [ -s "$src" ] || { echo "Downloading $name"; curl -fsSL -A "Mozilla/5.0" -o "$src" "$url"; }
     mkdir -p "$OUT/$mode/$kind"
-    if [ "$kind" = video ]; then
+    target=$DAY_LUFS; [ "$mode" = night ] && target=$NIGHT_LUFS
+    if [ "$kind" = video ] || [ "$kind" = scene ]; then
+        # "scene" keeps the clip's own sound (leveled like the recordings); "video" drops it.
         echo "Converting video: $name"
-        ffmpeg -nostdin -v error -y -i "$src" -an \
+        if [ "$kind" = scene ]; then audio=(-af "$(level "$src" "$target")" -ar 48000 -c:a aac -b:a 192k); else audio=(-an); fi
+        mkdir -p "$OUT/$mode/video"
+        ffmpeg -nostdin -v error -y -i "$src" "${audio[@]}" \
             -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30" \
             -c:v libx264 -preset slow -crf 21 -profile:v high -pix_fmt yuv420p -movflags +faststart \
-            "$OUT/$mode/$kind/$name.mp4"
+            "$OUT/$mode/video/$name.mp4"
     else
-        target=$DAY_LUFS; [ "$mode" = night ] && target=$NIGHT_LUFS
         echo "Leveling sound: $name ($target LUFS)"
-        # Two-pass loudness normalization: measure first, then apply exactly.
-        stats=$(ffmpeg -nostdin -hide_banner -i "$src" -af "loudnorm=I=$target:TP=-3:LRA=15:print_format=json" -f null - 2>&1 | sed -n '/^{/,/^}/p')
-        get() { printf '%s' "$stats" | python3 -I -c "import json,sys; print(json.load(sys.stdin)['$1'])"; }
-        ffmpeg -nostdin -v error -y -i "$src" -vn -af "loudnorm=I=$target:TP=-3:LRA=15:measured_I=$(get input_i):measured_TP=$(get input_tp):measured_LRA=$(get input_lra):measured_thresh=$(get input_thresh):offset=$(get target_offset):linear=true" \
+        ffmpeg -nostdin -v error -y -i "$src" -vn -af "$(level "$src" "$target")" \
             -ar 48000 -c:a aac -b:a 192k "$OUT/$mode/$kind/$name.m4a"
     fi
 done

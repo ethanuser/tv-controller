@@ -24,7 +24,8 @@ final class VideoDeck implements SurfaceHolder.Callback {
     private int idx;
     private MediaPlayer mp;
     private File playing;
-    private boolean ready, switching, paused;
+    private boolean ready, switching, paused, clipHasSound;
+    private float soundGain;   // level for the clip's own sound; 0 keeps it muted
     private Runnable pending;
 
     VideoDeck(Handler h, SurfaceView surface, View veil) {
@@ -56,6 +57,21 @@ final class VideoDeck implements SurfaceHolder.Callback {
     String current() { return list.isEmpty() ? null : Library.name(list.get(idx)); }
 
     boolean hasVideo() { return !list.isEmpty(); }
+
+    /** True when the clip on screen has its own sound track. */
+    boolean clipHasSound() { return clipHasSound; }
+
+    void setSoundGain(float g) {
+        soundGain = g;
+        applyVolume();
+    }
+
+    /** The clip's sound follows the picture: it fades with the dip to black. */
+    private void applyVolume() {
+        if (mp == null) return;
+        float v = soundGain * (1 - veil.getAlpha());
+        try { mp.setVolume(v, v); } catch (IllegalStateException ignored) { }
+    }
 
     /** Pause fades to black and holds; resume fades back in. */
     void setPaused(boolean p) {
@@ -105,6 +121,12 @@ final class VideoDeck implements SurfaceHolder.Callback {
             m.setVolume(0, 0);
             m.setOnPreparedListener(p -> {
                 if (p != mp) return;
+                clipHasSound = false;
+                try {
+                    for (MediaPlayer.TrackInfo t : p.getTrackInfo())
+                        if (t.getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) clipHasSound = true;
+                } catch (Exception ignored) { }
+                applyVolume();
                 p.start();
                 switching = false;
                 if (!paused) h.postDelayed(this::reveal, 150);   // let the first frame land
@@ -121,16 +143,18 @@ final class VideoDeck implements SurfaceHolder.Callback {
     private void release() {
         if (mp != null) { mp.release(); mp = null; }
         playing = null;
+        clipHasSound = false;
     }
 
     private void cover(Runnable then) {
         veil.animate().cancel();
-        veil.animate().alpha(1).setDuration((long) (DIP_MS * (1 - veil.getAlpha()))).withEndAction(then).start();
+        veil.animate().alpha(1).setDuration((long) (DIP_MS * (1 - veil.getAlpha())))
+                .setUpdateListener(a -> applyVolume()).withEndAction(then).start();
     }
 
     private void reveal() {
         veil.animate().cancel();
-        veil.animate().alpha(0).setDuration(DIP_MS).start();
+        veil.animate().alpha(0).setDuration(DIP_MS).setUpdateListener(a -> applyVolume()).start();
     }
 
     /** Start the dip a little before the clip ends, so the last frame is never a freeze. */

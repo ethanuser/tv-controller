@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private VideoDeck video;
+    private View dim;        // black layer whose opacity sets the brightness
     private AudioDeck sound;
     private TextView hud;
     private LinearLayout panel;
@@ -40,6 +41,7 @@ public class MainActivity extends Activity {
 
     private String mode;
     private float fade, fadeTarget = 1;   // master sound fade 0..1
+    private float layer = 1;              // recordings vs the clip's own sound, 1 = recordings
     private long sleepAt;
     private boolean quiet;   // paused, or the sleep timer has fired
 
@@ -55,7 +57,7 @@ public class MainActivity extends Activity {
             this.kind = kind;
             LinearLayout v = new LinearLayout(MainActivity.this);
             v.setGravity(Gravity.CENTER_VERTICAL);
-            v.setPadding(dp(14), dp(7), dp(14), dp(7));
+            v.setPadding(dp(14), dp(6), dp(14), dp(6));
             TextView ic = text(icon + "︎", 18, 0xFFB8BEC6);
             ic.setGravity(Gravity.CENTER);
             v.addView(ic, new LinearLayout.LayoutParams(dp(26), -2));
@@ -86,6 +88,10 @@ public class MainActivity extends Activity {
         root.addView(veil, new FrameLayout.LayoutParams(-1, -1));
         video = new VideoDeck(h, surface, veil);
         sound = new AudioDeck(h);
+        dim = new View(this);
+        dim.setBackgroundColor(Color.BLACK);
+        dim.setAlpha(0);
+        root.addView(dim, new FrameLayout.LayoutParams(-1, -1));
 
         hud = text("", 20, 0xFFD0D4DA);
         hud.setShadowLayer(dp(6), 0, 0, 0xCC000000);
@@ -104,9 +110,11 @@ public class MainActivity extends Activity {
                 new Row("☀", "Day starts", Prefs.DAY_FROM, null, null),
                 new Row("☀", "Day video", null, D, V),
                 new Row("☀", "Day sound", null, D, S),
+                new Row("☀", "Day brightness", Prefs.DAY_BRIGHT, null, null),
                 new Row("☾", "Night starts", Prefs.NIGHT_FROM, null, null),
                 new Row("☾", "Night video", null, N, V),
                 new Row("☾", "Night sound", null, N, S),
+                new Row("☾", "Night brightness", Prefs.NIGHT_BRIGHT, null, null),
                 new Row("◐", "Mode", Prefs.FORCE, null, null),
                 new Row("♪", "Volume", Prefs.VOLUME, null, null),
                 new Row("◷", "Sleep timer at night", Prefs.SLEEP, null, null),
@@ -195,11 +203,19 @@ public class MainActivity extends Activity {
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
-    /** Dim the backlight at night when the screen is black anyway. */
+    /**
+     * Brightness for the current mode. The picture is darkened with a black layer, which always
+     * works, and the backlight is asked to dim too, which takes effect only if the TV allows it.
+     */
     private void applyBrightness() {
-        boolean dark = Prefs.NIGHT.equals(mode) && !video.hasVideo();
+        boolean night = Prefs.NIGHT.equals(mode);
+        float pct = Prefs.get(this, night ? Prefs.NIGHT_BRIGHT : Prefs.DAY_BRIGHT) / 100f;
+        dim.animate().cancel();
+        dim.animate().alpha(1 - pct).setDuration(1500).start();
         WindowManager.LayoutParams lp = getWindow().getAttributes();
-        lp.screenBrightness = dark ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        boolean black = night && !video.hasVideo();
+        lp.screenBrightness = black ? 0.01f
+                : pct >= 1 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : Math.max(0.05f, pct);
         getWindow().setAttributes(lp);
     }
 
@@ -207,7 +223,13 @@ public class MainActivity extends Activity {
         @Override public void run() {
             float step = 100f / FADE_MS;
             fade += Math.max(-step, Math.min(step, fadeTarget - fade));
-            sound.setGain(fade * Prefs.get(MainActivity.this, Prefs.VOLUME) / 100f);
+            float vol = fade * Prefs.get(MainActivity.this, Prefs.VOLUME) / 100f;
+            // With "Match video", a clip that has its own sound plays it and the recordings fade out.
+            boolean own = mode != null && Prefs.MATCH.equals(Prefs.choice(MainActivity.this, mode, Library.SOUND))
+                    && video.clipHasSound();
+            layer += Math.max(-step, Math.min(step, (own ? 0 : 1) - layer));
+            sound.setGain(vol * layer);
+            video.setSoundGain(vol * (1 - layer));
             h.postDelayed(this, 100);
         }
     };
@@ -288,12 +310,15 @@ public class MainActivity extends Activity {
                 case Prefs.NIGHT_FROM: v = (v + dir * 15 + 1440) % 1440; break;
                 case Prefs.FORCE: v = (v + dir + 3) % 3; break;
                 case Prefs.VOLUME: v = Math.max(0, Math.min(100, v + dir * 5)); break;
+                case Prefs.DAY_BRIGHT:
+                case Prefs.NIGHT_BRIGHT: v = Math.max(5, Math.min(100, v + dir * 5)); break;
                 case Prefs.SLEEP: v = (v + dir + Prefs.SLEEP_MIN.length) % Prefs.SLEEP_MIN.length; break;
                 default: v = 1 - v;
             }
             Prefs.put(this, r.key, v);
             if (r.key.equals(Prefs.SLEEP)) armSleep();
             tick.run();
+            applyBrightness();
         }
         renderRows();
     }
@@ -317,7 +342,9 @@ public class MainActivity extends Activity {
             case Prefs.DAY_FROM:
             case Prefs.NIGHT_FROM: return clock(v / 60, v % 60);
             case Prefs.FORCE: return new String[]{"Auto", "Day", "Night"}[v];
-            case Prefs.VOLUME: return v + "%";
+            case Prefs.VOLUME:
+            case Prefs.DAY_BRIGHT:
+            case Prefs.NIGHT_BRIGHT: return v + "%";
             case Prefs.SLEEP: {
                 int m = Prefs.SLEEP_MIN[v];
                 return m == 0 ? "Off" : m < 60 ? m + " min" : (m / 60) + " h";

@@ -44,7 +44,7 @@ final class Library {
         List<File> all = list(c, mode, kind);
         String choice = Prefs.choice(c, mode, kind);
         if (all.isEmpty() || Prefs.OFF.equals(choice)) return Collections.emptyList();
-        if (Prefs.ROTATE.equals(choice)) {
+        if (Prefs.ROTATE.equals(choice) || Prefs.MATCH.equals(choice)) {
             List<File> s = new ArrayList<>(all);
             Collections.shuffle(s);
             return s;
@@ -71,6 +71,7 @@ final class Library {
     static List<String> choices(Context c, String mode, String kind) {
         List<String> out = new ArrayList<>();
         List<File> all = list(c, mode, kind);
+        if (SOUND.equals(kind)) out.add(Prefs.MATCH);
         if (all.size() > 1) {
             out.add(Prefs.ROTATE);
             out.add(Prefs.DAILY);
@@ -85,6 +86,7 @@ final class Library {
             case Prefs.ROTATE: return "Rotate";
             case Prefs.DAILY: return "New each day";
             case Prefs.OFF: return "Off";
+            case Prefs.MATCH: return "Match video";
             default: return name(new File(choice));
         }
     }

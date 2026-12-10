@@ -15,9 +15,13 @@ final class Prefs {
     static final String VOLUME = "volume";          // 0..100
     static final String SLEEP = "sleep";            // index into SLEEP_MIN
     static final String AUTOSTART = "autostart";    // 1 on, 0 off
+    static final String DAY_BRIGHT = "dayBright";   // 5..100 percent
+    static final String NIGHT_BRIGHT = "nightBright";
 
     /** Choice keys, e.g. "day.video". Values: ROTATE, DAILY, OFF, or a file name. */
     static final String ROTATE = "rotate", DAILY = "daily", OFF = "off";
+    /** Sound only: use the video's own sound when it has one, otherwise the recordings. */
+    static final String MATCH = "match";
 
     static final int[] SLEEP_MIN = {0, 30, 60, 120, 240, 480};
 
@@ -33,6 +37,8 @@ final class Prefs {
             case DAY_FROM: def = 7 * 60; break;
             case NIGHT_FROM: def = 20 * 60; break;
             case VOLUME: def = 100; break;
+            case DAY_BRIGHT: def = 100; break;
+            case NIGHT_BRIGHT: def = 40; break;
             case AUTOSTART: def = 1; break;
             default: def = 0;
         }
@@ -44,7 +50,7 @@ final class Prefs {
     }
 
     static String choice(Context c, String mode, String kind) {
-        return sp(c).getString(mode + "." + kind, ROTATE);
+        return sp(c).getString(mode + "." + kind, "sound".equals(kind) ? MATCH : ROTATE);
     }
 
     static void setChoice(Context c, String mode, String kind, String v) {

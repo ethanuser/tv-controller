@@ -7,6 +7,7 @@ into a calm nature screen:
 - **Night**: moonlit beach videos (or a black, dimmed screen) with real shoreline recordings.
 - Opens by itself when the TV wakes from standby (about 2.5 s) or after a full power-up (about 1 to 2 min).
 - Switches between day and night on schedule, with fades.
+- Separate brightness for day and night (night defaults to 40%).
 
 Videos and recordings are not in this repo. `media/sources.tsv` lists where each one comes from
 and its license, and `media/prepare.sh` downloads, converts and loads them onto the TV.
@@ -17,6 +18,7 @@ Each of Day video, Day sound, Night video and Night sound can be set to:
 
 | Choice | What it does |
 |---|---|
+| Match video (sound only) | Plays the clip's own sound when it has one, otherwise the recordings |
 | Rotate | Plays everything, moving smoothly from one to the next (video dips to black, sound crossfades) |
 | New each day | One item per day, going through all of them before repeating |
 | A specific item | Plays just that one, looping smoothly |
@@ -51,7 +53,7 @@ Needs `brew install android-platform-tools ffmpeg` and `brew install --cask andr
 
 `media/prepare.sh` reads `media/sources.tsv` (tab-separated: mode, kind, name, url, license, credit):
 
-- Videos are converted to 1080p H.264 without sound.
+- Videos are converted to 1080p H.264. Kind `video` drops the clip's sound; kind `scene` keeps it, leveled like the recordings.
 - Recordings are leveled with two-pass loudness normalization, day to -30 LUFS and night to -33 LUFS,
   so every recording sits at the same comfortable background level and none is louder than the others.
 
