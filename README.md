@@ -51,7 +51,7 @@ Needs `brew install android-platform-tools ffmpeg` and `brew install --cask andr
 
 ## Media
 
-`media/prepare.sh` reads `media/sources.tsv` (tab-separated: mode, kind, name, url, license, credit):
+`media/prepare.sh` reads `media/sources.tsv` (tab-separated: mode, kind, name, url, license, credit, and an optional cut):
 
 - Videos are converted to 1080p H.264. Kind `video` drops the clip's sound; kind `scene` keeps it, leveled like the recordings.
 - Recordings are leveled with two-pass loudness normalization, day to -30 LUFS and night to -33 LUFS,
@@ -62,7 +62,12 @@ The current picks are 9 day and 5 night clips from Pexels, plus 2 birdsong and 3
 recordings from Wikimedia Commons and the Radio Aporee archive. Each one's author and license
 is credited in `media/sources.tsv`.
 
-Running `media/prepare.sh` again converts only new items and syncs the TV: it copies what is missing
+Recordings are checked for people talking with `media/find-voices.swift` (Apple's built-in sound
+classifier). Those moments are listed in the `cut` column of `sources.tsv`, and the script removes
+them, crossfading over each join. A clip whose own sound has voices is listed as `video`, so it plays
+silent with the recordings over it.
+
+Running `media/prepare.sh` again converts only new or changed items and syncs the TV: it copies what is missing
 and deletes what is no longer listed. `FORCE=1` converts everything again.
 
 Your own files work too: put them in `/sdcard/Android/data/com.tvcontroller.ambient/files/<day|night>/<video|sound>/`.

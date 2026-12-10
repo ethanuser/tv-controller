@@ -7,6 +7,8 @@
 # Videos: scaled to 1080p H.264. Kind "video" drops the clip's sound, kind "scene" keeps it,
 #         leveled, so "Match video" in the app can play it.
 # Sounds: leveled to the same loudness so nothing jumps out. Night is 3 dB quieter than day.
+#         The optional "cut" column lists seconds to remove ("start-end;start-end"), for example
+#         where people talk; the pieces are joined with 1 s crossfades. find-voices.swift finds them.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -26,18 +28,44 @@ import json,sys; m=json.load(sys.stdin)
 print(f\"loudnorm=I=$2:TP=-3:LRA=15:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true\")"
 }
 
-mkdir -p "$CACHE" "$OUT"
+# A filter that keeps everything outside the cut ranges and crossfades the pieces together.
+cutfilter() {
+    python3 -I - "$1" "$2" <<'PY'
+import sys, subprocess
+src, spec = sys.argv[1], sys.argv[2]
+dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", src],
+                           capture_output=True, text=True).stdout)
+cuts = sorted(tuple(map(float, r.split("-"))) for r in spec.split(";") if r)
+keep, t = [], 0.0
+for a, b in cuts:
+    if a - t > 3: keep.append((t, a))
+    t = max(t, b)
+if dur - t > 3: keep.append((t, dur))
+parts = [f"[0:a]atrim=start={a}:end={b},asetpts=PTS-STARTPTS[p{i}]" for i, (a, b) in enumerate(keep)]
+last = "p0"
+for i in range(1, len(keep)):
+    parts.append(f"[{last}][p{i}]acrossfade=d=1:c1=tri:c2=tri[x{i}]")
+    last = f"x{i}"
+parts.append(f"[{last}]anull[out]")
+print(";".join(parts))
+PY
+}
+
+mkdir -p "$CACHE" "$OUT" "$CACHE/stamps"
 # Only items that are new are converted; FORCE=1 converts everything again.
 [ "${FORCE:-0}" = 1 ] && rm -rf "${OUT:?}"/*
 want=$(mktemp)
 
-tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license credit; do
+tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license credit cut; do
     [ -z "$mode" ] && continue
     ext="${url##*.}"; ext="${ext%%\?*}"
     src="$CACHE/$(printf '%s' "$url" | shasum | cut -c1-12).$ext"
     if [ "$kind" = sound ]; then dst="$OUT/$mode/sound/$name.m4a"; else dst="$OUT/$mode/video/$name.mp4"; fi
     echo "$dst" >> "$want"
-    [ -s "$dst" ] && continue
+    # Convert again when the item's row changed (a new cut, or a different kind).
+    row="$kind|$url|${cut:-}"
+    stamp="$CACHE/stamps/$(printf '%s' "$dst" | shasum | cut -c1-12)"
+    [ -s "$dst" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$row" ] && continue
     [ -s "$src" ] || { echo "Downloading $name"; curl -fsSL -A "Mozilla/5.0" -o "$src.part" "$url" && mv "$src.part" "$src"; }
     [ "$kind" = sound ] && mkdir -p "$OUT/$mode/sound"
     target=$DAY_LUFS; [ "$mode" = night ] && target=$NIGHT_LUFS
@@ -51,6 +79,12 @@ tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license cred
             -c:v libx264 -preset slow -crf 21 -profile:v high -pix_fmt yuv420p -movflags +faststart \
             "$dst.part.mp4" && mv "$dst.part.mp4" "$dst"
     else
+        if [ -n "${cut:-}" ]; then
+            cutsrc="$CACHE/$(printf '%s' "$url|$cut" | shasum | cut -c1-12).cut.wav"
+            [ -s "$cutsrc" ] || { echo "Cutting: $name"; ffmpeg -nostdin -v error -y -i "$src" -vn \
+                -filter_complex "$(cutfilter "$src" "$cut")" -map "[out]" -c:a pcm_s24le "$cutsrc"; }
+            src=$cutsrc
+        fi
         echo "Leveling sound: $name ($target LUFS)"
         # A gentle compressor 6 dB above the target keeps a close bird call or a big wave from jumping out.
         thr=$(python3 -I -c "print(round(10 ** (($target + 6) / 20), 4))")
@@ -60,6 +94,7 @@ tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license cred
         ffmpeg -nostdin -v error -y -i "$src" -vn -af "$chain,volume=$(python3 -I -c "print(round($target - ($got), 2))")dB" \
             -ar 48000 -c:a aac -b:a 192k "$dst.part.m4a" && mv "$dst.part.m4a" "$dst"
     fi
+    echo "$row" > "$stamp"
 done
 
 # Drop converted files that are no longer listed.
