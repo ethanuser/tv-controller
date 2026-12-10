@@ -7,6 +7,7 @@
 # Videos: scaled to 1080p H.264. Kind "video" drops the clip's sound, kind "scene" keeps it,
 #         leveled, so "Match video" in the app can play it.
 # Sounds: leveled to the same loudness so nothing jumps out. Night is 3 dB quieter than day.
+#         Day recordings lose the rumble below 100 Hz (wind, distant roads); birds sit far above it.
 #         The optional "cut" column lists seconds to remove ("start-end;start-end"), for example
 #         where people talk; the pieces are joined with 1 s crossfades. find-voices.swift finds them.
 set -euo pipefail
@@ -88,7 +89,8 @@ tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license cred
         echo "Leveling sound: $name ($target LUFS)"
         # A gentle compressor 6 dB above the target keeps a close bird call or a big wave from jumping out.
         thr=$(python3 -I -c "print(round(10 ** (($target + 6) / 20), 4))")
-        chain="$(level "$src" "$target"),acompressor=threshold=${thr}:ratio=4:knee=4:attack=10:release=600"
+        hp=""; [ "$mode" = day ] && hp="highpass=f=100:poles=2,"
+        chain="$hp$(level "$src" "$target"),acompressor=threshold=${thr}:ratio=4:knee=4:attack=10:release=600"
         # The compressor takes off a little loudness, so measure again and make up the difference.
         got=$(ffmpeg -nostdin -hide_banner -i "$src" -vn -af "$chain,ebur128" -f null - 2>&1 | awk '/^ +I:/{v=$2} END{print v}')
         ffmpeg -nostdin -v error -y -i "$src" -vn -af "$chain,volume=$(python3 -I -c "print(round($target - ($got), 2))")dB" \
