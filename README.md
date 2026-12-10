@@ -56,6 +56,11 @@ Needs `brew install android-platform-tools ffmpeg` and `brew install --cask andr
 - Videos are converted to 1080p H.264. Kind `video` drops the clip's sound; kind `scene` keeps it, leveled like the recordings.
 - Recordings are leveled with two-pass loudness normalization, day to -30 LUFS and night to -33 LUFS,
   so every recording sits at the same comfortable background level and none is louder than the others.
+  A gentle compressor then keeps a close bird call or a big wave from jumping out.
+
+The current picks are 9 day and 6 night clips from Pexels, plus 2 birdsong and 3 shoreline
+recordings from Wikimedia Commons and the Radio Aporee archive. Each one's author and license
+is credited in `media/sources.tsv`.
 
 Your own files work too: put them in `/sdcard/Android/data/com.tvcontroller.ambient/files/<day|night>/<video|sound>/`.
 The file name (without extension) is what the settings show.

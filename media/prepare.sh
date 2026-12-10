@@ -2,7 +2,7 @@
 # Downloads the clips and recordings listed in media/sources.tsv, converts them for the TV,
 # and copies them onto it. Media files are not kept in this repo: they stay in media/cache.
 #
-#   media/prepare.sh <tv-ip-address>
+#   media/prepare.sh <tv-ip-address>     (or "none" to prepare without copying)
 #
 # Videos: scaled to 1080p H.264. Kind "video" drops the clip's sound, kind "scene" keeps it,
 #         leveled, so "Match video" in the app can play it.
@@ -34,7 +34,7 @@ tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license cred
     ext="${url##*.}"; ext="${ext%%\?*}"
     src="$CACHE/$(printf '%s' "$url" | shasum | cut -c1-12).$ext"
     [ -s "$src" ] || { echo "Downloading $name"; curl -fsSL -A "Mozilla/5.0" -o "$src" "$url"; }
-    mkdir -p "$OUT/$mode/$kind"
+    [ "$kind" = sound ] && mkdir -p "$OUT/$mode/sound"
     target=$DAY_LUFS; [ "$mode" = night ] && target=$NIGHT_LUFS
     if [ "$kind" = video ] || [ "$kind" = scene ]; then
         # "scene" keeps the clip's own sound (leveled like the recordings); "video" drops it.
@@ -47,10 +47,17 @@ tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license cred
             "$OUT/$mode/video/$name.mp4"
     else
         echo "Leveling sound: $name ($target LUFS)"
-        ffmpeg -nostdin -v error -y -i "$src" -vn -af "$(level "$src" "$target")" \
+        # A gentle compressor 6 dB above the target keeps a close bird call or a big wave from jumping out.
+        thr=$(python3 -I -c "print(round(10 ** (($target + 6) / 20), 4))")
+        chain="$(level "$src" "$target"),acompressor=threshold=${thr}:ratio=4:knee=4:attack=10:release=600"
+        # The compressor takes off a little loudness, so measure again and make up the difference.
+        got=$(ffmpeg -nostdin -hide_banner -i "$src" -vn -af "$chain,ebur128" -f null - 2>&1 | awk '/^ +I:/{v=$2} END{print v}')
+        ffmpeg -nostdin -v error -y -i "$src" -vn -af "$chain,volume=$(python3 -I -c "print(round($target - ($got), 2))")dB" \
             -ar 48000 -c:a aac -b:a 192k "$OUT/$mode/$kind/$name.m4a"
     fi
 done
+
+if [ "$TV" = none ]; then echo "Prepared in media/$OUT (not copied)"; exit 0; fi
 
 echo "Copying to the TV"
 adb connect "$TV:5555" >/dev/null
