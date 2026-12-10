@@ -5,17 +5,19 @@ import android.content.SharedPreferences;
 
 import java.util.Calendar;
 
-/** Settings, all stored as ints. */
+/** Settings. Times and toggles are ints; video and sound choices are strings. */
 final class Prefs {
     static final String DAY = "day", NIGHT = "night";
 
     static final String DAY_FROM = "dayFrom";       // minutes after midnight
     static final String NIGHT_FROM = "nightFrom";
     static final String FORCE = "force";            // 0 auto, 1 day, 2 night
-    static final String DAY_SCREEN = "dayScreen";   // 0 scene, 1 black
     static final String VOLUME = "volume";          // 0..100
     static final String SLEEP = "sleep";            // index into SLEEP_MIN
     static final String AUTOSTART = "autostart";    // 1 on, 0 off
+
+    /** Choice keys, e.g. "day.video". Values: ROTATE, DAILY, OFF, or a file name. */
+    static final String ROTATE = "rotate", DAILY = "daily", OFF = "off";
 
     static final int[] SLEEP_MIN = {0, 30, 60, 120, 240, 480};
 
@@ -30,7 +32,7 @@ final class Prefs {
         switch (key) {
             case DAY_FROM: def = 7 * 60; break;
             case NIGHT_FROM: def = 20 * 60; break;
-            case VOLUME: def = 80; break;
+            case VOLUME: def = 100; break;
             case AUTOSTART: def = 1; break;
             default: def = 0;
         }
@@ -39,6 +41,14 @@ final class Prefs {
 
     static void put(Context c, String key, int v) {
         sp(c).edit().putInt(key, v).apply();
+    }
+
+    static String choice(Context c, String mode, String kind) {
+        return sp(c).getString(mode + "." + kind, ROTATE);
+    }
+
+    static void setChoice(Context c, String mode, String kind, String v) {
+        sp(c).edit().putString(mode + "." + kind, v).apply();
     }
 
     static String mode(Context c) {

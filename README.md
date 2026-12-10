@@ -1,46 +1,59 @@
 # Ambient for Fire TV
 
-A small app that runs on the Insignia Fire TV (Fire OS 7) and turns it into an ambient sound machine:
+A small app that runs on a Fire TV (built for an Insignia Fire TV Edition, Fire OS 7) and turns it
+into a calm nature screen:
 
-- **Day** (default 7:00 AM to 8:00 PM): a generated dawn chorus of birds over a slow, muted sky (or a black screen).
-- **Night**: generated ocean surf on a black screen with the backlight dimmed.
-- Opens automatically when the TV wakes from standby (about 2.5 s) or after a full power-up (about 1 to 2 min).
-- Crossfades between day and night on schedule while it's running.
+- **Day** (default 7:00 AM to 8:00 PM): forest, creek and bird videos with real birdsong recordings.
+- **Night**: moonlit beach videos (or a black, dimmed screen) with real shoreline recordings.
+- Opens by itself when the TV wakes from standby (about 2.5 s) or after a full power-up (about 1 to 2 min).
+- Switches between day and night on schedule, with fades.
 
-Built-in sounds are synthesized live, so they never loop or repeat.
+Videos and recordings are not in this repo. `media/sources.tsv` lists where each one comes from
+and its license, and `media/prepare.sh` downloads, converts and loads them onto the TV.
+
+## Playback
+
+Each of Day video, Day sound, Night video and Night sound can be set to:
+
+| Choice | What it does |
+|---|---|
+| Rotate | Plays everything, moving smoothly from one to the next (video dips to black, sound crossfades) |
+| New each day | One item per day, going through all of them before repeating |
+| A specific item | Plays just that one, looping smoothly |
+| Off | Black screen, or silence |
 
 ## Remote
 
 | Button | Action |
 |---|---|
-| OK or Menu | Settings: times, mode, day screen, volume, night sleep timer, auto-start |
-| Play/Pause | Fade the sound out or back in |
-| Back or Home | Leave to the normal Fire TV home screen |
+| OK or ≡ | Settings |
+| ◀◀ ▶▶ | Previous or next video and sound |
+| ▶❚❚ | Fade out and pause, or resume |
+| ↩ or ⌂ | Leave to the Fire TV home screen |
 
-The night sleep timer fades the sound out after the chosen time and lets the TV's own
-sleep setting (Settings > Display & Sounds > Power) turn it off.
+The night sleep timer fades everything out after the chosen time and lets the TV's own sleep
+setting (Settings > Display & Sounds > Power) turn it off.
 
 ## Build and install
 
 ```bash
 ./build.sh                                  # makes ambient.apk
-adb connect <tv-ip-address>:5555   # Settings > My Fire TV > About > Network
+adb connect <tv-ip-address>:5555            # Settings > My Fire TV > About > Network
 adb install -r ambient.apk
 adb shell dumpsys deviceidle whitelist +com.tvcontroller.ambient
+media/prepare.sh <tv-ip-address>            # download, convert and load the media
 ```
 
-Needs `brew install android-platform-tools` and `brew install --cask android-commandlinetools`, then
+Needs `brew install android-platform-tools ffmpeg` and `brew install --cask android-commandlinetools`, then
 `sdkmanager "platforms;android-34" "build-tools;36.1.0"`. Keep `signing.keystore`: updates must be signed with it.
 
-## Use your own recordings
+## Media
 
-Any audio files (mp3, m4a, ogg, wav, flac) in these folders replace the built-in sound for that mode, shuffled and looped:
+`media/prepare.sh` reads `media/sources.tsv` (tab-separated: mode, kind, name, url, license, credit):
 
-```bash
-adb push birds.mp3 /sdcard/Android/data/com.tvcontroller.ambient/files/day/
-adb push waves.mp3 /sdcard/Android/data/com.tvcontroller.ambient/files/night/
-```
+- Videos are converted to 1080p H.264 without sound.
+- Recordings are leveled with two-pass loudness normalization, day to -30 LUFS and night to -33 LUFS,
+  so every recording sits at the same comfortable background level and none is louder than the others.
 
-## Preview sounds on the Mac
-
-`./preview.sh 60` writes `build/preview/birds.wav` and `build/preview/ocean.wav`.
+Your own files work too: put them in `/sdcard/Android/data/com.tvcontroller.ambient/files/<day|night>/<video|sound>/`.
+The file name (without extension) is what the settings show.

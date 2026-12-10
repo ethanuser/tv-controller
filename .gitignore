@@ -3,3 +3,5 @@ ambient.apk
 *.keystore
 .DS_Store
 ambient.apk.idsig
+media/cache/
+media/out/
