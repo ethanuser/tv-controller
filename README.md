@@ -4,7 +4,7 @@ A small app that runs on a Fire TV (built for an Insignia Fire TV Edition, Fire 
 into a calm nature screen:
 
 - **Day** (default 7:00 AM to 8:00 PM): forest, creek and bird videos with real birdsong recordings.
-- **Night**: moonlit beach videos, all filmed after dark, (or a black, dimmed screen) with real shoreline recordings.
+- **Night**: moonlit beach videos filmed after dark (or a black, dimmed screen) with real shoreline recordings.
 - Opens by itself when the TV wakes from standby (about 2.5 s) or after a full power-up (about 1 to 2 min).
 - Switches between day and night on schedule, with fades.
 - Separate brightness for day and night (night defaults to 40%).
