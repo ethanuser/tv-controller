@@ -82,7 +82,7 @@ Needs `brew install android-platform-tools ffmpeg` and `brew install --cask andr
   so every recording sits at the same comfortable background level and none is louder than the others.
   A gentle compressor then keeps a close bird call or a big wave from jumping out.
 
-The current picks are 9 day and 5 night clips from Pexels, plus 3 birdsong and 3 shoreline
+The current picks are 9 day and 4 night clips from Pexels, plus 3 birdsong and 3 shoreline
 recordings from Wikimedia Commons and the Radio Aporee archive. Each one's author and license
 is credited in `media/sources.tsv`.
 
