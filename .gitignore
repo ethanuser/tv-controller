@@ -2,3 +2,4 @@ build/
 ambient.apk
 *.keystore
 .DS_Store
+ambient.apk.idsig
