@@ -1,0 +1,4 @@
+build/
+ambient.apk
+*.keystore
+.DS_Store
