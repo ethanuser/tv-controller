@@ -87,6 +87,8 @@ public class MainActivity extends Activity {
         root.addView(veil, new FrameLayout.LayoutParams(-1, -1));
         video = new VideoDeck(h, surface, veil);
         sound = new AudioDeck(h);
+        // The overlay goes up as a skip starts; name the right sound once the new clip has loaded.
+        video.onClip = () -> { if (hud.getAlpha() > 0 && hudNames) hud.setText(hudText(true)); };
         dim = new View(this);
         dim.setBackgroundColor(Color.BLACK);
         dim.setAlpha(0);
@@ -388,8 +390,18 @@ public class MainActivity extends Activity {
     }
 
     /** Top-left overlay: mode and clock, plus what's playing when asked. */
+    private boolean hudNames;
+
     private void showHud(boolean names) {
         if (panel.getVisibility() == View.VISIBLE) return;
+        hudNames = names;
+        hud.setText(hudText(names));
+        hud.animate().cancel();
+        hud.setAlpha(1);
+        hud.animate().alpha(0).setStartDelay(4000).setDuration(1200).start();
+    }
+
+    private CharSequence hudText(boolean names) {
         Calendar c = Calendar.getInstance();
         StringBuilder s = new StringBuilder();
         s.append(Prefs.NIGHT.equals(mode) ? "☾" : "☀").append("︎   ")
@@ -397,12 +409,11 @@ public class MainActivity extends Activity {
         if (quiet) s.append("     ❚❚");
         if (names) {
             if (video.current() != null) s.append("\n▣︎   ").append(video.current());
-            if (sound.current() != null) s.append("\n♪︎   ").append(sound.current());
+            boolean own = Prefs.MATCH.equals(Prefs.choice(this, mode, Library.SOUND)) && video.clipHasSound();
+            if (own) s.append("\n♪︎   Its own sound");
+            else if (sound.current() != null) s.append("\n♪︎   ").append(sound.current());
         }
-        hud.setText(s);
-        hud.animate().cancel();
-        hud.setAlpha(1);
-        hud.animate().alpha(0).setStartDelay(4000).setDuration(1200).start();
+        return s;
     }
 
     // ---- helpers ----

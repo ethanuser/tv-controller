@@ -1,4 +1,4 @@
-mode	kind	name	url	license	credit	cut
+mode	kind	name	url	license	credit	cut	sound
 day	video	Waterfall among trees	https://videos.pexels.com/video-files/11207903/11207903-uhd_2560_1440_30fps.mp4	Pexels License	Robert Cvitanovic, pexels.com/video/11207903
 day	scene	Autumn cascade [autumn]	https://videos.pexels.com/video-files/7300337/7300337-uhd_2560_1440_30fps.mp4	Pexels License	Pexels, pexels.com/video/7300337
 day	scene	Stream among grass tufts [spring]	https://videos.pexels.com/video-files/8482911/8482911-uhd_2560_1440_30fps.mp4	Pexels License	Pexels, pexels.com/video/8482911
@@ -21,6 +21,10 @@ night	video	Pier at night	https://videos.pexels.com/video-files/5560759/5560759-
 night	scene	Moonrise over the surf	https://videos.pexels.com/video-files/12179025/12179025-uhd_2560_1440_24fps.mp4	Pexels License	Luz Calor Som, pexels.com/video/12179025
 night	video	Full moon over the sea	https://videos.pexels.com/video-files/9342081/9342081-uhd_3840_2160_24fps.mp4	Pexels License	Pexels, pexels.com/video/9342081
 night	scene	Island moonrise	https://videos.pexels.com/video-files/14863008/14863008-uhd_2560_1440_24fps.mp4	Pexels License	Luz Calor Som, pexels.com/video/14863008
+night	video	Moonrise over a frozen lake [winter]	https://videos.pexels.com/video-files/24789568/11896550_2560_1440_30fps.mp4	Pexels License	Tom Fisk, pexels.com/video/24789568
+night	scene	Campfire in the snow [winter]	https://videos.pexels.com/video-files/6603133/6603133-hd_1920_1080_25fps.mp4	Pexels License; sound public domain mark	Mikhail Nilov, pexels.com/video/6603133; sound TonyW, archive.org/details/aporee_27776_32009		https://archive.org/download/aporee_27776_32009/soundcamp2015dartingtoncracklingfire.mp3
+night	scene	Bonfire in the snow [winter]	https://videos.pexels.com/video-files/6603134/6603134-hd_1920_1080_25fps.mp4	Pexels License; sound public domain mark	Mikhail Nilov, pexels.com/video/6603134; sound TonyW, archive.org/details/aporee_27776_32009		https://archive.org/download/aporee_27776_32009/soundcamp2015dartingtoncracklingfire.mp3#t=34
+night	scene	Fireplace [winter]	https://videos.pexels.com/video-files/26583810/11964988_2560_1440_24fps.mp4	Pexels License; sound public domain mark	IslandHopper X, pexels.com/video/26583810; sound alas23/sala, archive.org/details/aporee_19997_23285		https://archive.org/download/aporee_19997_23285/ugnis46.mp3#t=10
 night	sound	Swanage beach	https://archive.org/download/aporee_37767_43223/SwanageBeachMeditation750am240817.mp3	Public domain mark	Richard Bentley, archive.org/details/aporee_37767_43223	48.0-220.0;755.5-761.0
 night	sound	Night sea, Mamaia	https://archive.org/download/aporee_45085_51219/S01T01T002Tr5.mp3	CC BY 3.0	dragosmm, archive.org/details/aporee_45085_51219	235.0-249.5
 night	sound	Baltic waves	https://archive.org/download/aporee_64626_74583/1178ABKOLOBRZEG2404292002.wav	Public domain mark	Piotrek Zyla, archive.org/details/aporee_64626_74583

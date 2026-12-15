@@ -58,6 +58,9 @@ final class VideoDeck implements SurfaceHolder.Callback {
 
     boolean hasVideo() { return !list.isEmpty(); }
 
+    /** Runs when a new clip has loaded, once clipHasSound() is known. */
+    Runnable onClip;
+
     /** True when the clip on screen has its own sound track. */
     boolean clipHasSound() { return clipHasSound; }
 
@@ -126,6 +129,7 @@ final class VideoDeck implements SurfaceHolder.Callback {
                     for (MediaPlayer.TrackInfo t : p.getTrackInfo())
                         if (t.getTrackType() == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) clipHasSound = true;
                 } catch (Exception ignored) { }
+                if (onClip != null) onClip.run();
                 applyVolume();
                 p.start();
                 switching = false;

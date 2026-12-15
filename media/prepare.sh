@@ -10,6 +10,9 @@
 #         Day recordings lose the rumble below 100 Hz (wind, distant roads); birds sit far above it.
 #         The optional "cut" column lists seconds to remove ("start-end;start-end"), for example
 #         where people talk; the pieces are joined with 1 s crossfades. find-voices.swift finds them.
+# The optional "sound" column gives a "scene" clip a recording as its own sound, for clips filmed
+# without one: "<url>" or "<url>#t=<seconds>" to start partway in. It is cut to the clip's length
+# and leveled like the recordings.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -52,19 +55,40 @@ print(";".join(parts))
 PY
 }
 
+# Leveling plus a gentle compressor 6 dB above the target, so a close bird call, a big wave or a
+# loud crackle doesn't jump out. The compressor takes off a little loudness, so measure again and
+# make up the difference. Prints the whole filter for $1 at $2 LUFS ($3 is prepended, e.g. a highpass).
+soundchain() {
+    local thr chain got
+    thr=$(python3 -I -c "print(round(10 ** (($2 + 6) / 20), 4))")
+    chain="${3:-}$(level "$1" "$2"),acompressor=threshold=${thr}:ratio=4:knee=4:attack=10:release=600"
+    got=$(ffmpeg -nostdin -hide_banner -i "$1" -vn -af "$chain,ebur128" -f null - 2>&1 | awk '/^ +I:/{v=$2} END{print v}')
+    printf '%s,volume=%sdB' "$chain" "$(python3 -I -c "print(round($2 - ($got), 2))")"
+}
+
+# Downloads $1 into the cache once and prints its path.
+fetch() {
+    local ext="${1##*.}" f
+    ext="${ext%%\?*}"
+    f="$CACHE/$(printf '%s' "$1" | shasum | cut -c1-12).$ext"
+    [ -s "$f" ] || { curl -fsSL -A "Mozilla/5.0" -o "$f.part" "$1" && mv "$f.part" "$f"; }
+    printf '%s' "$f"
+}
+
 mkdir -p "$CACHE" "$OUT" "$CACHE/stamps"
 # Only items that are new are converted; FORCE=1 converts everything again.
 [ "${FORCE:-0}" = 1 ] && rm -rf "${OUT:?}"/*
 want=$(mktemp)
 
-tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license credit cut; do
+# Tabs become \037 first: bash merges runs of tabs, which would shift columns after an empty one.
+tail -n +2 sources.tsv | tr '\t' '\037' | while IFS=$'\037' read -r mode kind name url license credit cut sound; do
     [ -z "$mode" ] && continue
     ext="${url##*.}"; ext="${ext%%\?*}"
     src="$CACHE/$(printf '%s' "$url" | shasum | cut -c1-12).$ext"
     if [ "$kind" = sound ]; then dst="$OUT/$mode/sound/$name.m4a"; else dst="$OUT/$mode/video/$name.mp4"; fi
     echo "$dst" >> "$want"
     # Convert again when the item's row changed (a new cut, or a different kind).
-    row="$kind|$url|${cut:-}"
+    row="$kind|$url|${cut:-}${sound:+|$sound}"
     stamp="$CACHE/stamps/$(printf '%s' "$dst" | shasum | cut -c1-12)"
     [ -s "$dst" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$row" ] && continue
     [ -s "$src" ] || { echo "Downloading $name"; curl -fsSL -A "Mozilla/5.0" -o "$src.part" "$url" && mv "$src.part" "$src"; }
@@ -73,9 +97,21 @@ tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license cred
     if [ "$kind" = video ] || [ "$kind" = scene ]; then
         # "scene" keeps the clip's own sound (leveled like the recordings); "video" drops it.
         echo "Converting video: $name"
-        if [ "$kind" = scene ]; then audio=(-af "$(level "$src" "$target")" -ar 48000 -c:a aac -b:a 192k); else audio=(-an); fi
+        inputs=(-i "$src")
+        if [ "$kind" = scene ] && [ -n "${sound:-}" ]; then
+            # A recording as the clip's sound: cut a stretch as long as the clip, looping if needed.
+            surl="${sound%%#*}"; start=0
+            case "$sound" in *"#t="*) start="${sound##*#t=}" ;; esac
+            ssrc=$(fetch "$surl")
+            dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$src")
+            seg="$CACHE/$(printf '%s' "$sound|$dur" | shasum | cut -c1-12).seg.wav"
+            [ -s "$seg" ] || ffmpeg -nostdin -v error -y -stream_loop -1 -ss "$start" -i "$ssrc" -t "$dur" -vn -c:a pcm_s24le "$seg"
+            inputs+=(-i "$seg")
+            audio=(-map 0:v -map 1:a -af "$(soundchain "$seg" "$target")" -ar 48000 -c:a aac -b:a 192k)
+        elif [ "$kind" = scene ]; then audio=(-af "$(level "$src" "$target")" -ar 48000 -c:a aac -b:a 192k)
+        else audio=(-an); fi
         mkdir -p "$OUT/$mode/video"
-        ffmpeg -nostdin -v error -y -i "$src" "${audio[@]}" \
+        ffmpeg -nostdin -v error -y "${inputs[@]}" "${audio[@]}" \
             -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=30" \
             -c:v libx264 -preset slow -crf 21 -profile:v high -pix_fmt yuv420p -movflags +faststart \
             "$dst.part.mp4" && mv "$dst.part.mp4" "$dst"
@@ -87,13 +123,8 @@ tail -n +2 sources.tsv | while IFS=$'\t' read -r mode kind name url license cred
             src=$cutsrc
         fi
         echo "Leveling sound: $name ($target LUFS)"
-        # A gentle compressor 6 dB above the target keeps a close bird call or a big wave from jumping out.
-        thr=$(python3 -I -c "print(round(10 ** (($target + 6) / 20), 4))")
         hp=""; [ "$mode" = day ] && hp="highpass=f=100:poles=2,"
-        chain="$hp$(level "$src" "$target"),acompressor=threshold=${thr}:ratio=4:knee=4:attack=10:release=600"
-        # The compressor takes off a little loudness, so measure again and make up the difference.
-        got=$(ffmpeg -nostdin -hide_banner -i "$src" -vn -af "$chain,ebur128" -f null - 2>&1 | awk '/^ +I:/{v=$2} END{print v}')
-        ffmpeg -nostdin -v error -y -i "$src" -vn -af "$chain,volume=$(python3 -I -c "print(round($target - ($got), 2))")dB" \
+        ffmpeg -nostdin -v error -y -i "$src" -vn -af "$(soundchain "$src" "$target" "$hp")" \
             -ar 48000 -c:a aac -b:a 192k "$dst.part.m4a" && mv "$dst.part.m4a" "$dst"
     fi
     echo "$row" > "$stamp"

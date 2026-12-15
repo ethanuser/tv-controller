@@ -17,7 +17,8 @@ The project has three parts:
 ## Ambient
 
 - **Day** (default 7:00 AM to 8:00 PM): forest, creek and waterfall videos with real birdsong and stream recordings.
-- **Night**: moonlit beach videos filmed after dark (or a black screen) with real shoreline recordings.
+- **Night**: moonlit beach videos filmed after dark (or a black screen) with real shoreline recordings,
+  plus a moonlit frozen lake, fires in the snow and a fireplace in winter.
 - Opens by itself when the TV wakes from standby (about 2.5 s) or after a full power-up (about 1 to 2 min).
 - Switches between day and night on schedule, with fades.
 - Follows the seasons: snowy streams in winter, green ones in spring and summer, autumn colors in autumn.
@@ -76,15 +77,17 @@ Needs `brew install android-platform-tools ffmpeg` and `brew install --cask andr
 
 ## Media
 
-`media/prepare.sh` reads `media/sources.tsv` (tab-separated: mode, kind, name, url, license, credit, and an optional cut):
+`media/prepare.sh` reads `media/sources.tsv` (tab-separated: mode, kind, name, url, license, credit, and an optional cut and sound):
 
 - Videos are converted to 1080p H.264. Kind `video` drops the clip's sound; kind `scene` keeps it, leveled like the recordings.
+  A `scene` filmed without sound can take a recording instead: the `sound` column gives its url,
+  with `#t=<seconds>` to start partway in (the fires use crackling-fire recordings this way).
 - Recordings are leveled with two-pass loudness normalization, day to -30 LUFS and night to -33 LUFS,
   so every recording sits at the same comfortable background level and none is louder than the others.
   A gentle compressor then keeps a close bird call or a big wave from jumping out.
 
-The current picks are 15 day and 4 night clips from Pexels, plus 3 birdsong and 3 shoreline
-recordings from Wikimedia Commons and the Radio Aporee archive. Each one's author and license
+The current picks are 15 day and 8 night clips from Pexels, plus 3 birdsong and 3 shoreline
+recordings and 2 fire recordings from Wikimedia Commons and the Radio Aporee archive. Each one's author and license
 is credited in `media/sources.tsv`.
 
 Recordings are checked for people talking with `media/find-voices.swift` (Apple's built-in sound
