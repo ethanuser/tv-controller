@@ -20,7 +20,24 @@ final class Library {
 
     private Library() { }
 
+    /** The files for the current season: untagged ones plus those tagged with the season. */
     static List<File> list(Context c, String mode, String kind) {
+        List<File> all = listAll(c, mode, kind), out = new ArrayList<>();
+        String season = Prefs.season(c);
+        for (File f : all) if (inSeason(f.getName(), season)) out.add(f);
+        return out.isEmpty() ? all : out;
+    }
+
+    /** Untagged names play all year; "Snowy creek [winter].mp4" plays only in winter. */
+    static boolean inSeason(String fileName, String season) {
+        int a = fileName.lastIndexOf('['), b = fileName.lastIndexOf(']');
+        if (season == null || a < 0 || b < a) return true;
+        for (String t : fileName.substring(a + 1, b).toLowerCase().split("[ ,]+"))
+            if (t.equals(season) || (t.equals("fall") && season.equals("autumn"))) return true;
+        return false;
+    }
+
+    static List<File> listAll(Context c, String mode, String kind) {
         File dir = new File(c.getExternalFilesDir(mode), kind);
         File[] f = dir.listFiles((d, n) -> !n.startsWith(".") &&
                 n.toLowerCase().matches(".*\\.(mp4|mkv|webm|mov|m4a|mp3|aac|ogg|opus|wav|flac)$"));
@@ -32,7 +49,8 @@ final class Library {
     static String name(File f) {
         String n = f.getName();
         int dot = n.lastIndexOf('.');
-        return dot > 0 ? n.substring(0, dot) : n;
+        if (dot > 0) n = n.substring(0, dot);
+        return n.replaceAll("\\s*\\[[^\\]]*\\]$", "");
     }
 
     /**
@@ -56,7 +74,8 @@ final class Library {
             Collections.shuffle(s, new Random(day / n * 31 + kind.hashCode() + mode.hashCode()));
             return Collections.singletonList(s.get((int) (day % n)));
         }
-        for (File f : all) if (f.getName().equals(choice)) return Collections.singletonList(f);
+        // A clip picked by name plays even out of season.
+        for (File f : listAll(c, mode, kind)) if (f.getName().equals(choice)) return Collections.singletonList(f);
         return all.isEmpty() ? all : Collections.singletonList(all.get(0));
     }
 

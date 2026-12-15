@@ -20,6 +20,7 @@ The project has three parts:
 - **Night**: moonlit beach videos filmed after dark (or a black screen) with real shoreline recordings.
 - Opens by itself when the TV wakes from standby (about 2.5 s) or after a full power-up (about 1 to 2 min).
 - Switches between day and night on schedule, with fades.
+- Follows the seasons: snowy streams in winter, green ones in spring and summer, autumn colors in autumn.
 - Separate brightness for day and night (night defaults to 40%). This darkens the picture; the TV's
   backlight itself is only reachable from its own Picture settings, not from apps.
 - A sleep timer for the night that fades everything out.
@@ -27,7 +28,7 @@ The project has three parts:
 Videos and recordings are not in this repo. `media/sources.tsv` lists where each one comes from
 and its license, and `media/prepare.sh` downloads, converts and loads them onto the TV.
 
-![Settings panel on the TV in three columns: Day (start time, video, sound, brightness), Night (the same plus a sleep timer) and General (mode, volume, opening when the TV turns on)](docs/images/settings.jpg)
+![Settings panel on the TV in three columns: Day (start time, video, sound, brightness), Night (the same plus a sleep timer) and General (mode, volume, season, opening when the TV turns on)](docs/images/settings.jpg)
 
 ### Playback
 
@@ -82,7 +83,7 @@ Needs `brew install android-platform-tools ffmpeg` and `brew install --cask andr
   so every recording sits at the same comfortable background level and none is louder than the others.
   A gentle compressor then keeps a close bird call or a big wave from jumping out.
 
-The current picks are 9 day and 4 night clips from Pexels, plus 3 birdsong and 3 shoreline
+The current picks are 15 day and 4 night clips from Pexels, plus 3 birdsong and 3 shoreline
 recordings from Wikimedia Commons and the Radio Aporee archive. Each one's author and license
 is credited in `media/sources.tsv`.
 
@@ -96,6 +97,11 @@ and deletes what is no longer listed. `FORCE=1` converts everything again.
 
 Your own files work too: put them in `/sdcard/Android/data/com.tvcontroller.ambient/files/<day|night>/<video|sound>/`.
 The file name (without extension) is what the settings show.
+
+A season in brackets at the end of a name, like `Snowy creek [winter]`, plays the clip only in that
+season (several are fine: `[spring summer]`); untagged clips play all year. Season in settings follows
+the calendar by default (winter is December to February, and so on) and can be set to one season or
+All year.
 
 ## Ad-free setup
 

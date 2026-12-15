@@ -17,6 +17,10 @@ final class Prefs {
     static final String AUTOSTART = "autostart";    // 1 on, 0 off
     static final String DAY_BRIGHT = "dayBright";   // 5..100 percent
     static final String NIGHT_BRIGHT = "nightBright";
+    static final String SEASON = "season";          // index into SEASONS; 0 follows the calendar
+
+    /** Season settings. Clips tagged with a season in their name, like "Snowy creek [winter]", play only then. */
+    static final String[] SEASONS = {"auto", "spring", "summer", "autumn", "winter", "all"};
 
     /** Choice keys, e.g. "day.video". Values: ROTATE, DAILY, OFF, or a file name. */
     static final String ROTATE = "rotate", DAILY = "daily", OFF = "off";
@@ -55,6 +59,15 @@ final class Prefs {
 
     static void setChoice(Context c, String mode, String kind, String v) {
         sp(c).edit().putString(mode + "." + kind, v).apply();
+    }
+
+    /** The season to play: "spring", "summer", "autumn" or "winter", or null to play every clip. */
+    static String season(Context c) {
+        int s = get(c, SEASON);
+        if (s == SEASONS.length - 1) return null;
+        if (s > 0) return SEASONS[s];
+        int month = Calendar.getInstance().get(Calendar.MONTH);   // 0 = January
+        return SEASONS[1 + ((month + 10) % 12) / 3];               // Mar-May spring ... Dec-Feb winter
     }
 
     static String mode(Context c) {

@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private TextView hint;
 
     private String mode;
+    private String season;   // the season the playlists were built for
     private float fade, fadeTarget = 1;   // master sound fade 0..1
     private float layer = 1;              // recordings vs the clip's own sound, 1 = recordings
     private long sleepAt;
@@ -117,6 +118,7 @@ public class MainActivity extends Activity {
                  new Row("Sleep timer", Prefs.SLEEP, null, null)},
                 {new Row("Mode", Prefs.FORCE, null, null),
                  new Row("Volume", Prefs.VOLUME, null, null),
+                 new Row("Season", Prefs.SEASON, null, null),
                  new Row("Open when TV turns on", Prefs.AUTOSTART, null, null)},
         };
         List<Row> all = new ArrayList<>();
@@ -170,7 +172,7 @@ public class MainActivity extends Activity {
         @Override public void run() {
             h.removeCallbacks(this);
             String m = Prefs.mode(MainActivity.this);
-            if (!m.equals(mode)) switchTo(m);
+            if (!m.equals(mode) || !java.util.Objects.equals(Prefs.season(MainActivity.this), season)) switchTo(m);
             if (sleepAt > 0 && !quiet && System.currentTimeMillis() >= sleepAt) setQuiet(true);
             h.postDelayed(this, 15000);
         }
@@ -189,6 +191,7 @@ public class MainActivity extends Activity {
     }
 
     private void load() {
+        season = Prefs.season(this);
         video.play(Library.order(this, mode, Library.VIDEO));
         sound.play(Library.order(this, mode, Library.SOUND));
         setQuiet(false);
@@ -336,6 +339,7 @@ public class MainActivity extends Activity {
                 case Prefs.DAY_BRIGHT:
                 case Prefs.NIGHT_BRIGHT: v = Math.max(5, Math.min(100, v + dir * 5)); break;
                 case Prefs.SLEEP: v = (v + dir + Prefs.SLEEP_MIN.length) % Prefs.SLEEP_MIN.length; break;
+                case Prefs.SEASON: v = (v + dir + Prefs.SEASONS.length) % Prefs.SEASONS.length; break;
                 default: v = 1 - v;
             }
             Prefs.put(this, r.key, v);
@@ -370,6 +374,11 @@ public class MainActivity extends Activity {
             case Prefs.VOLUME:
             case Prefs.DAY_BRIGHT:
             case Prefs.NIGHT_BRIGHT: return v + "%";
+            case Prefs.SEASON: {
+                String now = Prefs.season(this);
+                String[] names = {"Auto", "Spring", "Summer", "Autumn", "Winter", "All year"};
+                return v == 0 ? "Auto (" + names[java.util.Arrays.asList(Prefs.SEASONS).indexOf(now)] + ")" : names[v];
+            }
             case Prefs.SLEEP: {
                 int m = Prefs.SLEEP_MIN[v];
                 return m == 0 ? "Off" : m < 60 ? m + " min" : (m / 60) + " h";

@@ -1,13 +1,19 @@
 mode	kind	name	url	license	credit	cut
 day	video	Waterfall among trees	https://videos.pexels.com/video-files/11207903/11207903-uhd_2560_1440_30fps.mp4	Pexels License	Robert Cvitanovic, pexels.com/video/11207903
-day	scene	Autumn cascade	https://videos.pexels.com/video-files/7300337/7300337-uhd_2560_1440_30fps.mp4	Pexels License	Pexels, pexels.com/video/7300337
-day	scene	Stream among grass tufts	https://videos.pexels.com/video-files/8482911/8482911-uhd_2560_1440_30fps.mp4	Pexels License	Pexels, pexels.com/video/8482911
-day	video	Woods with a river	https://videos.pexels.com/video-files/1840201/1840201-hd_1280_720_25fps.mp4	Pexels License	INNORECORDS PhotoVideos, pexels.com/video/1840201
-day	video	River in a green forest	https://videos.pexels.com/video-files/34820074/14762602_2560_1440_60fps.mp4	Pexels License	Nils Vega, pexels.com/video/34820074
-day	scene	Little forest waterfall	https://videos.pexels.com/video-files/16312401/16312401-hd_1920_1080_60fps.mp4	Pexels License	Tobi & Chris, pexels.com/video/16312401
-day	scene	Clear stream	https://videos.pexels.com/video-files/18426679/18426679-uhd_2560_1440_24fps.mp4	Pexels License	Darina Evstafeva, pexels.com/video/18426679
-day	scene	Stream through tall grass	https://videos.pexels.com/video-files/12625431/12625431-uhd_2560_1440_30fps.mp4	Pexels License	Tom Fisk, pexels.com/video/12625431
-day	scene	Forest river	https://videos.pexels.com/video-files/7519312/7519312-uhd_2560_1440_30fps.mp4	Pexels License	I Am Sorin, pexels.com/video/7519312
+day	scene	Autumn cascade [autumn]	https://videos.pexels.com/video-files/7300337/7300337-uhd_2560_1440_30fps.mp4	Pexels License	Pexels, pexels.com/video/7300337
+day	scene	Stream among grass tufts [spring]	https://videos.pexels.com/video-files/8482911/8482911-uhd_2560_1440_30fps.mp4	Pexels License	Pexels, pexels.com/video/8482911
+day	video	Woods with a river [spring summer]	https://videos.pexels.com/video-files/1840201/1840201-hd_1280_720_25fps.mp4	Pexels License	INNORECORDS PhotoVideos, pexels.com/video/1840201
+day	video	River in a green forest [spring summer]	https://videos.pexels.com/video-files/34820074/14762602_2560_1440_60fps.mp4	Pexels License	Nils Vega, pexels.com/video/34820074
+day	scene	Little forest waterfall [spring summer]	https://videos.pexels.com/video-files/16312401/16312401-hd_1920_1080_60fps.mp4	Pexels License	Tobi & Chris, pexels.com/video/16312401
+day	scene	Clear stream [spring summer]	https://videos.pexels.com/video-files/18426679/18426679-uhd_2560_1440_24fps.mp4	Pexels License	Darina Evstafeva, pexels.com/video/18426679
+day	scene	Stream through tall grass [spring summer]	https://videos.pexels.com/video-files/12625431/12625431-uhd_2560_1440_30fps.mp4	Pexels License	Tom Fisk, pexels.com/video/12625431
+day	scene	Forest river [winter]	https://videos.pexels.com/video-files/7519312/7519312-uhd_2560_1440_30fps.mp4	Pexels License	I Am Sorin, pexels.com/video/7519312
+day	scene	Snowy forest stream [winter]	https://videos.pexels.com/video-files/10975075/10975075-hd_2560_1440_30fps.mp4	Pexels License	I Am Sorin, pexels.com/video/10975075
+day	scene	River in the snow [winter]	https://videos.pexels.com/video-files/11414378/11414378-uhd_2560_1440_30fps.mp4	Pexels License	I Am Sorin, pexels.com/video/11414378
+day	scene	Snowy creek [winter]	https://videos.pexels.com/video-files/19993385/19993385-uhd_2560_1440_30fps.mp4	Pexels License	I Am Sorin, pexels.com/video/19993385
+day	video	Icy waterfall [winter]	https://videos.pexels.com/video-files/41557800/17820666_2560_1440_30fps.mp4	Pexels License	I Am Sorin, pexels.com/video/41557800
+day	scene	Snowfall on the river [winter]	https://videos.pexels.com/video-files/6702404/6702404-uhd_2560_1440_30fps.mp4	Pexels License	I Am Sorin, pexels.com/video/6702404
+day	scene	Snowy riverbank [winter]	https://videos.pexels.com/video-files/6822220/6822220-uhd_2560_1440_30fps.mp4	Pexels License	I Am Sorin, pexels.com/video/6822220
 day	sound	Morning birds, Leersum	https://upload.wikimedia.org/wikipedia/commons/c/cd/Early_morning_Birdsong_Leersum.wav	CC BY-SA 3.0 NL	Tammo Heikens, commons.wikimedia.org/wiki/File:Early_morning_Birdsong_Leersum.wav
 day	sound	Taubental forest	https://archive.org/download/aporee_23005_26718/taubentalforestafternoon.mp3	Public domain mark	radio aporee, archive.org/details/aporee_23005_26718
 day	sound	Birds by a stream	https://upload.wikimedia.org/wikipedia/commons/9/9c/Grgar%2C_ob_potoku_Slatna.flac	CC BY-SA 4.0	Bojan Marušič, commons.wikimedia.org/wiki/File:Grgar,_ob_potoku_Slatna.flac	108.5-113.5;176.5-183.5;237.0-242.0;483.5-490.0;501.5-506.5;636.5-642.5
